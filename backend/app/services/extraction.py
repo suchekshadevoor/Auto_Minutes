@@ -1,7 +1,10 @@
 import json
+import time
 from google import genai
+from google.genai import errors
 from app.core.config import GEMINI_API_KEY
 from app.schemas.meeting import MeetingRecord
+from app.services.verification import verify_record
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
@@ -39,11 +42,28 @@ Rules:
 - Respond with ONLY the JSON object, no markdown code fences, no explanation
 """
 
+RETRYABLE_CODES = {429, 500, 503, 504}
+
+
+def _generate_with_retry(prompt: str, max_attempts: int = 4):
+    delay = 2
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=prompt,
+            )
+        except errors.APIError as e:
+            # Only retry temporary failures, and give up on the last attempt
+            if e.code not in RETRYABLE_CODES or attempt == max_attempts:
+                raise
+            time.sleep(delay)
+            delay *= 2
+
 
 def extract_meeting_record(transcript: str) -> MeetingRecord:
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=f"{EXTRACTION_SYSTEM_PROMPT}\n\nMeeting transcript:\n\n{transcript}",
+    response = _generate_with_retry(
+        f"{EXTRACTION_SYSTEM_PROMPT}\n\nMeeting transcript:\n\n{transcript}"
     )
 
     raw_text = response.text.strip()
@@ -55,4 +75,5 @@ def extract_meeting_record(transcript: str) -> MeetingRecord:
             raw_text = raw_text[4:].strip()
 
     data = json.loads(raw_text)
-    return MeetingRecord(**data)
+    record = MeetingRecord(**data)
+    return verify_record(record, transcript)

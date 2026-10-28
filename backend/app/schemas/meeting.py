@@ -6,6 +6,7 @@ class Decision(BaseModel):
     text: str = Field(description="The decision that was made")
     confidence: float = Field(ge=0, le=1, description="Confidence score between 0 and 1")
     source_snippet: str = Field(description="The exact transcript text this was extracted from")
+    verified: bool = Field(default=False, description="Set by the backend, not the LLM: whether the snippet was found in the transcript")
 
 
 class ActionItem(BaseModel):
@@ -15,6 +16,7 @@ class ActionItem(BaseModel):
     priority: Literal["high", "medium", "low"] = Field(default="medium")
     confidence: float = Field(ge=0, le=1, description="Confidence score between 0 and 1")
     source_snippet: str = Field(description="The exact transcript text this was extracted from")
+    verified: bool = Field(default=False, description="Set by the backend, not the LLM: whether the snippet was found in the transcript")
 
 
 class MeetingRecord(BaseModel):
