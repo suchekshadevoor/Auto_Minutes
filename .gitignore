@@ -2,6 +2,11 @@
 backend/venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Local database & private uploads/outputs
+backend/*.db
+backend/storage/
 
 # Node
 frontend/node_modules/
